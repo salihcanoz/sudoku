@@ -10,7 +10,7 @@ const scope='https://example.test/app/';
   async match(url){return entries.get(String(url));}};}
  const caches={async open(name){if(!stores.has(name))stores.set(name,cache());return stores.get(name);},async keys(){return [...stores.keys()];},async delete(name){return stores.delete(name);}};
  const self={registration:{scope},location:new URL(scope),addEventListener(type,f){listeners[type]=f;},async skipWaiting(){},clients:{async claim(){}}};
- const context=vm.createContext({self,caches,URL,Request:FakeRequest,fetch:async request=>serve(request),Promise});
+ const context=vm.createContext({self,caches,URL,Request:FakeRequest,fetch:async request=>serve(request),Promise,setTimeout,clearTimeout});
  vm.runInContext(fs.readFileSync('sw.js','utf8'),context);
  async function dispatch(type,request){const waits=[];let response;listeners[type]({request,waitUntil:p=>waits.push(p),respondWith:p=>{response=p;}});const result=await response;await Promise.all(waits);return result;}
 
@@ -27,15 +27,15 @@ const scope='https://example.test/app/';
  const shell=stores.get('sudoku-'+scope+'-v18');
  assert.equal(shell.entries.size,listed.length);assert.ok(modes.every(m=>m==='reload'));
 
- // A deployed change reaches the cache on the next visit without a version bump.
+ // A deployed change shows on the very next page load without a version bump.
  version='v2';modes.length=0;
  const script=new FakeRequest(scope+'script.js');
  assert.equal((await dispatch('fetch',script)).body,'v1:'+script.url,'Subresources come from the cache');
  assert.equal(modes.length,0,'Subresource requests do not trigger a refresh');
  const page=new FakeRequest(scope+'?source=pwa',{mode:'navigate'});
- assert.equal((await dispatch('fetch',page)).body,'v1:'+scope,'The current visit stays on the cached shell');
+ assert.equal((await dispatch('fetch',page)).body,'v2:'+scope,'A page load already gets the deployed version');
  assert.ok(modes.length===listed.length&&modes.every(m=>m==='no-cache'),'A navigation revalidates the whole shell');
- assert.equal((await dispatch('fetch',script)).body,'v2:'+script.url,'The next request sees the refreshed file');
+ assert.equal((await dispatch('fetch',script)).body,'v2:'+script.url,'Its subresources match the refreshed page');
 
  // Offline: the cached shell still serves, a failed refresh leaves it intact, and unknown pages fall back to index.html.
  online=false;
@@ -48,5 +48,5 @@ const scope='https://example.test/app/';
  let handled=false;listeners.fetch({request:new FakeRequest('https://other.test/x'),respondWith(){handled=true;},waitUntil(){}});
  listeners.fetch({request:new FakeRequest(scope+'x',{method:'POST'}),respondWith(){handled=true;},waitUntil(){}});
  assert.equal(handled,false);
- console.log('Passed service worker install, old-cache cleanup, background shell refresh, offline fallback, and scope checks.');
+ console.log('Passed service worker install, old-cache cleanup, shell refresh on page load, offline fallback, and scope checks.');
 })().catch(error=>{console.error(error);process.exit(1);});

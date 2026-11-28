@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 function harness(reduced=false,saved=null){
  const timers=[],nodes=new Map(),storage=new Map(saved?[['clear-sudoku',saved]]:[]);
- function element(){const classes=new Set(),listeners={};return {children:[],dataset:{},open:false,classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),toggle(){},contains:c=>classes.has(c)},setAttribute(k,v){this[k]=v;},addEventListener(k,f){listeners[k]=f;},fire(k){listeners[k]?.();},append(v){this.children.push(v);},replaceChildren(){this.children=[];},showModal(){this.open=true;},close(){this.open=false;},value:'Medium'};}
+ function element(){const classes=new Set(),listeners={};return {children:[],dataset:{},open:false,classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),toggle(){},contains:c=>classes.has(c)},setAttribute(k,v){this[k]=v;},addEventListener(k,f){listeners[k]=f;},fire(k){listeners[k]?.();},append(v){this.children.push(v);},contains(){return false;},focus(){},replaceChildren(){this.children=[];},showModal(){this.open=true;},close(){this.open=false;},value:'Medium'};}
  const get=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
  const ctx=vm.createContext({console,document:{getElementById:get,createElement:element,querySelectorAll:()=>[],querySelector:s=>get(s),documentElement:element(),addEventListener(){},activeElement:{tagName:'BODY'}},window:{addEventListener(){}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},matchMedia:q=>({matches:q.includes('reduced-motion')&&reduced,addEventListener(){}}),setInterval(){},setTimeout(f,ms){timers.push({f,ms});return timers.length;},clearTimeout(){},t:s=>s});
  for(const file of ['logic.js','puzzles.js','script.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
@@ -41,5 +41,15 @@ function harness(reduced=false,saved=null){
  // A new game invalidates pending animation work.
  const c=harness();c.timers.shift().f();c.fixture();const cancelled=c.get('auto-complete-yes').onclick();c.run('newGame()');const fresh=c.run('JSON.stringify(values)');
  while(c.timers.length){c.timers.shift().f();await Promise.resolve();await Promise.resolve();}await cancelled;assert.equal(c.run('JSON.stringify(values)'),fresh);assert.equal(c.run('finished'),false);
- console.log('Passed completion eligibility, Yes/No/Escape, persistence, sequential animation, input locks, reduced motion, and cancellation.');
+ {
+ // Damaged or outdated saves: bad counters and deductions are reset, an unusable board starts a new game.
+ const board=Array.from({length:81},(_,i)=>(Math.floor(i/9)*3+Math.floor(i/27)+i%9)%9+1),open=board.map((v,i)=>i<20?0:v);
+ const save=extra=>JSON.stringify({solution:board,puzzle:open,values:open,notes:Array(81).fill([]),difficulty:'Hard',...extra});
+ const old=harness(false,save({seconds:'12',candidateExclusions:[{index:99,number:1},null,{index:3,number:4}],notes:[[1,'x',12],...Array(80).fill(null)]}));
+ assert.equal(old.run('JSON.stringify({mistakes,seconds,finished,candidateExclusions,first:[...notes[0]],values})'),JSON.stringify({mistakes:0,seconds:0,finished:false,candidateExclusions:[{index:3,number:4}],first:[1],values:open}));
+ assert.equal(old.get('difficulty').value,'Hard');
+ const broken=harness(false,save({values:open.map((v,i)=>i===5?'a':v),difficulty:'Impossible'}));
+ assert.equal(broken.run('puzzle.filter(Boolean).length'),30,'An unusable save starts a new Medium game');
+}
+console.log('Passed save validation, completion eligibility, Yes/No/Escape, persistence, sequential animation, input locks, reduced motion, and cancellation.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

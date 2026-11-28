@@ -1,0 +1,8 @@
+{
+  "name": "sudoku",
+  "private": true,
+  "description": "Offline-capable Sudoku with logical hints. No build step.",
+  "scripts": {
+    "test": "node --test tests/*.cjs"
+  }
+}

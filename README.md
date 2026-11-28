@@ -21,7 +21,7 @@ Initialization randomizes a seed's digits, rows within bands, columns within sta
 
 Quick notes fills every empty square with legal candidates, respects applied hint eliminations, and supports Undo. It leaves entered numbers and the manual Notes toggle unchanged.
 
-Hints use the same technique engine. Elimination hints show the pattern and affected squares; applying one populates candidate notes and retains the elimination for subsequent hints. Undo restores these deductions. Editing a value resets deductions so hints cannot rely on stale eliminations; manually removing a pencil candidate records an elimination for hints, and adding it back cancels that elimination. Squares with pencil notes use those notes as their candidate lists for hints; blank squares use legal candidates and tracked eliminations. Saved games preserve applied eliminations.
+Hints use the same technique engine. Elimination hints show the pattern and affected squares; applying one populates candidate notes and retains the elimination for subsequent hints. Undo restores these deductions. Editing a value resets deductions so hints cannot rely on stale eliminations; manually removing a pencil candidate records an elimination for hints, and adding it back cancels that elimination. Squares with pencil notes use those notes as their candidate lists for hints; blank squares use legal candidates and tracked eliminations. Saved games preserve applied eliminations. If a square's notes rule out its correct number, the hint points at that square and offers to reset its notes instead of reasoning from them. Pencil digits can be tapped to remove them only while Notes is on.
 
 To rebuild the bank (may take a few minutes): `node tools/build-puzzles.cjs`. The checked-in Expert seed file preserves the sparse 20-clue layouts. To regenerate those seeds, download the catalogue listed in [PUZZLE_SOURCES.md](PUZZLE_SOURCES.md), then run `node tools/build-expert-seeds.cjs /path/to/sudoku17.49151.txt` first.
 
@@ -31,19 +31,23 @@ After a number is entered, the game offers to finish when at most nine squares r
 
 “Yes” fills the remaining squares in order with a brief cell animation and a completion glow, then shows the victory dialog. Controls and the timer are locked during completion. Reduced-motion preferences skip the animation. “No” or Escape dismisses the offer for that game; the choice is saved. A new game resets it.
 
+## Controls
+
+New game and a difficulty change both ask for confirmation while a game is in progress. Keyboard: digits enter a number, arrows move, Backspace/Delete erases, N toggles Notes, and Ctrl/Cmd+Z undoes; other modifier combinations are left to the browser.
+
 ## Verification
 
 ```sh
-node tests/logic.test.cjs
-node tests/difficulty.test.cjs
-node tests/puzzle-utils.test.cjs
-node tests/advanced.test.cjs
-node tests/hints.test.cjs
-node tests/game.test.cjs
-node tests/autocomplete.test.cjs
+npm test
 ```
 
-Tests cover all six intermediate elimination types, sound eliminations along every bank solution, unique solutions and technique ratings, initialization, randomized new games, and applying/undoing candidate hints.
+This runs every file in `tests/` with Node's built-in runner (no dependencies); a single file also runs directly, e.g. `node tests/game.test.cjs`. GitHub Actions runs the same command on pushes and pull requests.
+
+Tests cover all six intermediate elimination types, sound eliminations along every bank solution, unique solutions and technique ratings, initialization, randomized new games, and applying/undoing candidate hints, save validation, difficulty-change confirmation, and the service worker.
+
+## Offline and updates
+
+The service worker serves the app shell from its cache, then re-downloads every shell file in the background on each page load. A deployed change therefore appears on the following visit with no cache version to bump. Add any new file that `index.html` loads to `APP_FILES` in `sw.js`; a test fails if one is missing.
 
 ## Advanced deductions
 

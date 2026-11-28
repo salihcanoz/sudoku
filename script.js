@@ -132,8 +132,8 @@ function createPencil(i) {
     const s = document.createElement('span');
     const present = notes[i].has(n);
     s.textContent = present ? n : '';
-    // Outside Notes mode a tap on a pencil digit just selects the square.
-    if (present && noteMode) s.onclick = e => { e.stopPropagation(); removeCandidate(i, n); };
+    // A tap on a pencil digit removes it, whether or not Notes mode is on.
+    if (present) s.onclick = e => { e.stopPropagation(); removeCandidate(i, n); };
     if (present && n === highlightedNumber) s.classList.add('same-note');
     pencil.append(s);
   }

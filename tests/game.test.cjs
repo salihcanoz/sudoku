@@ -35,11 +35,13 @@ assert.equal(vm.runInContext('notes[manualRemoval.index].has(manualRemoval.numbe
 vm.runInContext('selected=manualRemoval.index;enter(manualRemoval.number);enter(manualRemoval.number);',context);
 assert.equal(vm.runInContext('notes[manualRemoval.index].has(manualRemoval.number)&&candidateExclusions.length===0',context),true);
 vm.runInContext('noteMode=false;',context);
-// Clicking a visible pencil candidate removes it only in Notes mode; otherwise the tap selects the square.
+// Clicking a visible pencil candidate removes it, with Notes mode on or off.
 vm.runInContext('selected=manualRemoval.index;notes[selected].add(manualRemoval.number);noteMode=false;render();',context);
 const candidateIndex=vm.runInContext('manualRemoval.index',context);
 const candidateNumber=vm.runInContext('manualRemoval.number',context);
-assert.equal(get('board').children[candidateIndex].children[0].children[candidateNumber-1].onclick,undefined,'Pencil digits are not removable outside Notes mode');
+get('board').children[candidateIndex].children[0].children[candidateNumber-1].onclick({stopPropagation(){}});
+assert.equal(vm.runInContext('!notes[manualRemoval.index].has(manualRemoval.number)&&!noteMode',context),true,'Pencil digits are removable outside Notes mode');
+get('undo').onclick();
 vm.runInContext('noteMode=true;render();',context);
 let stopped=false;
 get('board').children[candidateIndex].children[0].children[candidateNumber-1].onclick({stopPropagation(){stopped=true;}});

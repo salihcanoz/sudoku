@@ -445,8 +445,10 @@ const HINT_MESSAGES = {
   'xyz-wing': 'Every pivot option forces the shared digit into the pivot or a wing. Remove it only from squares that see all three.',
   aic: 'Assuming this candidate is true leads through alternating strong and weak links to it being false. The candidate can be removed.',
   'forcing-chain': 'Both choices in a two-candidate square lead to the same elimination. The candidate can be removed.',
-  pointing: 'Within the box, this digit is confined to one row or column. Remove it from that line outside the box.',
-  claiming: 'Within the row or column, this digit is confined to one box. Remove it from the other squares in that box.',
+  'pointing-row': 'In this box, {number} can only go in the squares outlined in blue, and they are all in row {line}. So {number} cannot go anywhere else in row {line}.',
+  'pointing-column': 'In this box, {number} can only go in the squares outlined in blue, and they are all in column {line}. So {number} cannot go anywhere else in column {line}.',
+  'claiming-row': 'In row {line}, {number} can only go in the squares outlined in blue, and they are all in the same box. So {number} cannot go anywhere else in that box.',
+  'claiming-column': 'In column {line}, {number} can only go in the squares outlined in blue, and they are all in the same box. So {number} cannot go anywhere else in that box.',
   'naked-pair': 'Two squares share only two digits. Remove those digits from the other squares in the unit.',
   'naked-triple': 'Three squares contain only three digits between them. Remove those digits from the other squares in the unit.',
   'hidden-pair': 'Two digits can only go in these two squares. Remove the other candidates from those squares.',
@@ -484,15 +486,33 @@ function clearHint() {
     .forEach(cell => cell.classList.remove('hint-target', 'hint-context', 'hint-elimination'));
 }
 
+// A pointing or claiming pattern lies in one row or column, so its message names that line and the digit.
+function hintMessage(h) {
+  if (h.kind !== 'pointing' && h.kind !== 'claiming') return t(HINT_MESSAGES[h.kind]);
+  const inRow = h.pattern.every(i => rowOf(i) === rowOf(h.pattern[0]));
+  return t(HINT_MESSAGES[h.kind + (inRow ? '-row' : '-column')], {
+    number: h.removals[0].number, line: (inRow ? rowOf : colOf)(h.pattern[0]) + 1
+  });
+}
+
+// One sentence per digit: "Remove 9 from the red squares: R7 C6, R8 C6."
+function removalText(removals) {
+  const squares = new Map();
+  for (const r of removals) {
+    if (!squares.has(r.number)) squares.set(r.number, []);
+    squares.get(r.number).push(t('R{row} C{column}', { row: rowOf(r.index) + 1, column: colOf(r.index) + 1 }));
+  }
+  return [...squares].sort((a, b) => a[0] - b[0])
+    .map(([number, cells]) => t('Remove {number} from the red squares: {cells}.', { number, cells: cells.join(', ') }))
+    .join(' ');
+}
+
 function updateHintText() {
   if (!currentHint || $('hint-panel').hidden) return;
   const h = currentHint;
   $('hint-title').textContent = t(HINT_TITLES[h.kind]);
   if (h.removals) {
-    const removals = h.removals
-      .map(r => t('R{row} C{column}: remove {number}', { row: rowOf(r.index) + 1, column: colOf(r.index) + 1, number: r.number }))
-      .join('; ');
-    $('hint-text').textContent = t(HINT_MESSAGES[h.kind]) + ' ' + removals;
+    $('hint-text').textContent = hintMessage(h) + ' ' + removalText(h.removals);
     if (h.proof) {
       const proof = document.createElement('span');
       proof.className = 'hint-proof';
